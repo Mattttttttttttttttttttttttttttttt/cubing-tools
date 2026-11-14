@@ -47,7 +47,7 @@
       average: 'Format any length of averages. Useful for online comps or compact sharing.',
       stats:   'Get stats for your session. Calculate best single and any rolling averages; count DNFs, +2s, and time distributions.',
       subx:    'Count how many solves or rolling averages in a session are sub a given cutoff time.',
-      "3x3":   'Convert 3x3 natural notation, aka virtual cube typing, into WCA notation.',
+      "3x3":   'Convert 3x3 natural notation, aka virtual cube typing, into WCA notation. Reconstruction tools integrated.',
       oblp:    'Trainer for OBLP visual. Thanks SAC2 for the design of the squan!',
       squan:   'Generate all variants of one or more squan algs and rank them for you. Apply y2s, karnify, and check for bad finishes.',
       mean:    'Format any length of means. Useful for online comps or compact sharing.',
@@ -61,7 +61,7 @@
       average: 'formatter', stats: 'calculate', rolling: 'helper',
       subx: 'calculate', mean: 'calculate', add: 'calculate',
       filter: 'helper', mega: 'formatter', squan: 'helper',
-      oblp: 'trainer', "3x3": 'formatter'
+      oblp: 'trainer', "3x3": 'helper'
     };
 
     const grid = document.getElementById('toolGrid');
@@ -78,9 +78,6 @@
     });
   </script>
   <script>
-  // Register the shared service worker (scope "/") so this page works offline
-  // on its own, even if you never visited the parent site. Content stays fresh
-  // because the SW is network-first whenever you're online.
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js');
   }

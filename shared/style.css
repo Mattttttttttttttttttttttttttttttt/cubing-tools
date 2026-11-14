@@ -246,7 +246,7 @@ body {
     pointer-events: all;
 }
 
-.modal {
+.about-modal {
     background: var(--surface);
     border: 1px solid var(--border-2);
     border-radius: 14px;
@@ -260,7 +260,7 @@ body {
     box-shadow: 0 24px 72px rgba(0, 0, 0, 0.55);
 }
 
-.modal-backdrop.open .modal {
+.modal-backdrop.open .about-modal {
     transform: translateY(0) scale(1);
 }
 
@@ -290,7 +290,7 @@ body {
     border-color: var(--border-2);
 }
 
-.modal-body {
+.about-modal-body {
     display: grid;
     grid-template-columns: 1fr 180px;
     gap: 0;
@@ -420,7 +420,7 @@ body {
 }
 
 @media (max-width: 520px) {
-    .modal-body {
+    .about-modal-body {
         grid-template-columns: 1fr;
     }
 
@@ -483,7 +483,7 @@ body {
 }
 
 /* ── SETTINGS MODAL ── */
-.modal.modal-settings {
+.about-modal.modal-settings {
     max-width: 480px;
     overflow: visible; /* dropdown list may extend past the card */
 }

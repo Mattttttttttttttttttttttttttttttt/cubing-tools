@@ -2,22 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Virtual Cube Typing — Cubetools</title>
-  <meta name="description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation.">
+  <title>Virtual Cube Reconstructing — Cubetools</title>
+  <meta name="description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation. Reconstruction tools integrated.">
   <meta name="author" content="Matt Mao">
   <link rel="canonical" href="https://matt-meow.web.app/tools/3x3/">
-  <meta property="og:title" content="Virtual Cube Typing — Cubetools">
-  <meta property="og:description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation.">
+  <meta property="og:title" content="Virtual Cube Reconstructing — Cubetools">
+  <meta property="og:description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation. Reconstruction tools integrated.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://matt-meow.web.app/tools/3x3/">
   <meta property="og:site_name" content="matt meow&#39;s corner">
   <meta property="og:image" content="https://matt-meow.web.app/icons/icon-512.png">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Virtual Cube Typing — Cubetools">
-  <meta name="twitter:description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation.">
+  <meta name="twitter:title" content="Virtual Cube Reconstructing — Cubetools">
+  <meta name="twitter:description" content="Convert 3x3 natural notation, aka virtual cube typing, into WCA notation. Reconstruction tools integrated.">
   <meta name="twitter:image" content="https://matt-meow.web.app/icons/icon-512.png">
   <link rel="stylesheet" href="../shared/style.css">
   <link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png">
+  <script>
+    // decide whether to open recon panel
+    if (matchMedia('(max-width: 700px)').matches) document.documentElement.classList.add('recon-closed');
+  </script>
   <style>
     /* ── Layout ── */
     .notation-wrap {
@@ -88,10 +92,8 @@
     .key.pressed .k { color: var(--text-dim); }
     .key.pressed .v { filter: brightness(1.15); }
 
-    .key.wide   { min-width: 72px; }
     .key.spacer { background: transparent; border-color: transparent; }
 
-    /* ── Action keys (ENTER / BACKSPACE) span their half of the keyboard ── */
     .key.action {
       flex: 5 1 0;
       min-width: 0;
@@ -121,7 +123,6 @@
         padding: 0 1px;
         gap: 0;
       }
-      .key.wide   { min-width: 0; }
       .key.spacer { flex: 0.4 1 0; }
       .key .k { font-size: 0.55rem; }
       .key .v { font-size: 0.62rem; }
@@ -129,13 +130,164 @@
 
     /* ── Copy button ── */
     #copyBtn {
-      margin-bottom: 8px;
       transition: color 0.15s, border-color 0.15s;
     }
     #copyBtn.flash {
       color: #4a9e6b !important;
       border-color: #4a9e6b !important;
     }
+
+    /* ── Button row ── */
+    .btn-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .btn-row .btn { flex: 1; justify-content: center; }
+
+    /* ── Split layout (recon panel left, ubox right) ── */
+    .split { flex: 1; min-height: 0; display: flex; }
+    .split > .ubox-panel { min-width: 0; }
+    .recon-panel {
+      container-type: inline-size;
+      flex: 1; min-width: 0; min-height: 0;
+      padding: 22px;
+      display: flex; flex-direction: column; justify-content: center; gap: 10px;
+      border-right: 1px solid var(--border);
+      overflow: visible;   /* lets the dropdown lists extend past the panel without a scrollbar */
+    }
+    .recon-closed .recon-panel { display: none; }
+    #reconBtn { display: none; }
+    .recon-closed #reconBtn { display: inline-flex; }   /* a closed panel can always be reopened */
+    @media (max-width: 700px) {
+      #reconBtn { display: inline-flex; }
+      .split { flex-direction: column; }
+      .recon-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    .yt-url, .map-field input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.12s;
+    }
+    .yt-url:focus, .map-field input:focus { border-color: var(--accent); }
+
+    .yt-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* Fullscreen is requested on this wrapper (not the iframe) so key events stay in this page. */
+    .yt-frame:fullscreen { aspect-ratio: auto; border-radius: 0; }
+    .yt-frame:fullscreen iframe { pointer-events: none; }
+
+    .yt-controls { display: flex; gap: 6px; align-items: center; justify-content: center; }
+    .yt-controls .btn { padding: 7px 10px; }
+    .yt-controls .dd-btn { min-width: 0; height: 30px; gap: 6px; padding: 0 6px 0 8px; font-size: 0.8rem; }
+    .yt-speed { display: flex; align-items: center; gap: 5px; }
+    @container (max-width: 500px) { .yt-controls kbd { display: none; } }
+    .yt-lbl { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* Fullscreen move overlay: a low-profile strip at the bottom-left, clear of the video's center. */
+    .yt-overlay {
+      display: none;
+      position: absolute; z-index: 2;
+      left: 12px; bottom: 64px;            /* 64px clears YouTube's control bar */
+      max-width: calc(100% - 24px);
+      max-height: 18%;
+      overflow: hidden;
+      flex-direction: column; justify-content: flex-end;
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: clamp(0.9rem, 1.8vw, 1.3rem);
+      line-height: 1.5; letter-spacing: 0.06em;
+      white-space: pre-wrap; word-break: break-word;
+      pointer-events: none;
+    }
+    .yt-frame:fullscreen .yt-overlay { display: flex; }
+    .yt-arrow { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
+    .yt-caret {
+      display: inline-block; width: 2px; height: 1.1em;
+      background: var(--accent); vertical-align: text-bottom;
+      animation: yt-blink 1s steps(1) infinite;
+    }
+    @keyframes yt-blink { 50% { opacity: 0; } }
+
+    /* ── Help button: fixed width, Copy/Reconstruct share the rest ── */
+    .btn-row #helpBtn, .btn-row #y2Btn { flex: 0 0 auto; width: 2.5rem; padding: 0; }
+
+    /* ── Modals ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 400;
+      align-items: center; justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.6);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      width: min(520px, 100%);
+      max-height: calc(100vh - 32px);
+      display: flex; flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 12px 12px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
+    .modal-x {
+      background: none; border: 0; cursor: pointer;
+      padding: 2px 10px; border-radius: var(--radius);
+      font-size: 1.5rem; line-height: 1; color: var(--text-muted);
+    }
+    .modal-x:hover { color: var(--text); }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+    .modal-body p { margin: 0 0 0.9em; font-size: 0.88rem; line-height: 1.65; color: var(--text-dim); }
+    .modal-body p:last-child { margin-bottom: 0; }
+    .modal-foot { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+    .modal-foot .btn { flex: 1; justify-content: center; }
+    .modal-body kbd {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      border-radius: 2px;
+      padding: 1px 4px;
+      color: var(--text-muted);
+      letter-spacing: 0;
+      font-weight: 400;
+      text-transform: none;
+    }
+    .modal-body .yt-arrow { width: 13px; height: 13px; vertical-align: -3px; }
+
+    .modal.modal-sm { width: min(440px, 100%); }
+    .key-body { display: flex; flex-wrap: wrap; column-gap: 24px; }
+    .key-text { flex: 1 1 160px; }
+    .key-body .map-err { flex: 0 0 100%; }
+
+    .map-fields { display: flex; flex-direction: column; gap: 12px; width: 96px; }
+    .map-field { display: flex; flex-direction: column; gap: 4px; }
+    .map-field.key-field input { text-align: center; }
+    .map-field label { font-size: 0.75rem; color: var(--text-muted); }
+    .map-field input[aria-invalid="true"] { border-color: #c0576b; }
+    .map-err { min-height: 1.3em; font-size: 0.78rem; color: #c0576b; }
+    .key[data-key] { cursor: pointer; }
+    .key.unmapped { opacity: 0.45; border-style: dashed; }
 
     /* ── Key tip popup ── */
     .key-tip {
@@ -167,21 +319,40 @@
 <div class="page">
   <div class="notation-wrap">
 
-    <!-- ── U-box panel ── -->
-    <div class="ubox-panel">
-      <div class="panel-header">
-        <div class="panel-title"><span class="dot"></span>Virtual Cube Typing</div>
-        <div class="panel-sub">generate 3x3 notation from virtual cube keymap</div>
+    <div class="split">
+      <!-- ── Reconstruct panel ── -->
+      <div class="recon-panel" id="reconPanel">
+        <input class="yt-url" id="ytUrl" type="text" inputmode="url" spellcheck="false"
+        autocomplete="off" aria-label="YouTube URL" placeholder="Paste a YouTube URL…">
+        <div class="yt-frame" id="ytFrame"><div id="ytPlayer"></div><div class="yt-overlay" id="ytOverlay" aria-hidden="true"></div></div>
+        <div class="yt-controls">
+          <button class="btn btn-ghost" id="ytBack" aria-label="Back 2 seconds">−2s <kbd>Ctrl+<svg class="yt-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg></kbd></button>
+          <div class="yt-speed"><span class="yt-lbl" id="ytSpeedLbl">Speed</span><span id="ytSpeedHost"></span></div>
+        <div class="yt-speed"><span class="yt-lbl" id="ytLoopLbl">Loop</span><span id="ytLoopHost"></span></div>
+          <button class="btn btn-ghost" id="ytFwd" aria-label="Forward 2 seconds">+2s <kbd>Ctrl+<svg class="yt-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></kbd></button>
+        </div>
       </div>
-      <button class="btn btn-ghost" id="copyBtn"style="justify-content:center">Copy results <kbd>Ctrl+C</kbd></button>
-      <textarea id="ubox"
-        spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-        inputmode="none"
-        autofocus
-        placeholder="Start typing…"></textarea>
+      <!-- ── U-box panel ── -->
+      <div class="ubox-panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="dot"></span>Virtual Cube Reconstructing</div>
+          <div class="panel-sub">generate 3x3 notation from virtual cube keymap</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="copyBtn">Copy results <kbd>Ctrl+C</kbd></button>
+          <button class="btn btn-ghost" id="reconBtn" aria-pressed="false" aria-controls="reconPanel">Reconstruct</button>
+          <button class="btn btn-ghost" id="y2Btn" aria-label="apply y2">y2</button>
+        <button class="btn btn-ghost" id="helpBtn" aria-label="Help" aria-haspopup="dialog">?</button>
+        </div>
+        <textarea id="ubox"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          inputmode="none"
+          autofocus
+          placeholder="Start typing…"></textarea>
+      </div>
     </div>
 
     <!-- ── Bottom: keyboard ── -->
@@ -192,26 +363,124 @@
   </div>
 </div>
 
+<!-- ── Help modal ── -->
+<div class="modal-overlay" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="helpTitle">Help</h2>
+      <button class="modal-x" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>Type in a youtube URL to start.</p>
+      <p>While you are focused on the input box, typing <kbd>Space</kbd> will fullscreen and play the video.
+        You can also type moves while inside the video, and you can see a preview on the bottom left.
+        Press <kbd>Space</kbd> inside the video to toggle play/pause, and press <kbd>Esc</kbd> to exit fullscreen.
+      </p>
+      <p>Use <kbd>Ctrl/Cmd + <svg class="yt-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M13 8H3M7 4 3 8l4 4"/></svg>/<svg class="yt-arrow" viewBox="0 0 16 16" fill="none"
+        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></kbd> to move the video
+        forward/backward 2 second at the current playback speed. 0.25x is recommended for
+        reconstructing. Use <kbd>Alt/Option + 0-9</kbd> to loop the last 0.5 to 9 seconds of the video,
+        again at the current playback speed.
+      </p>
+      <p>It is <b>recommended</b> that you reconstruct from your perspective even for a solve
+        that's not first person POV. Once you are done reconstructing, you can use the <kbd>y2</kbd>
+        button to y2 the entire solution.
+      </p>
+      <p>If you wish to customize your key bindings, <kbd>Right click</kbd> on the keys at the bottom. </p>
+    </div>
+  </div>
+</div>
+
+<!-- ── Key remap modal ── -->
+<div class="modal-overlay" id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <h2 id="keyModalTitle">Remap key</h2>
+      <button class="modal-x" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body key-body">
+      <div class="key-text">
+        <p>Set what character types what move.</p>
+        <p>Unmap by removing the move.</p>
+      </div>
+      <div class="map-fields">
+        <div class="map-field key-field">
+          <label for="mapKey">Key</label>
+          <input id="mapKey" type="text" maxlength="1" autocomplete="off" spellcheck="false" aria-describedby="mapErr">
+        </div>
+        <div class="map-field">
+          <label for="mapMove">Move</label>
+          <input id="mapMove" type="text" maxlength="2" autocomplete="off" spellcheck="false" aria-describedby="mapErr">
+        </div>
+      </div>
+      <div class="map-err" id="mapErr" role="alert"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="mapSave">Save</button>
+      <button class="btn btn-ghost" id="mapResetKey">Reset key</button>
+      <button class="btn btn-ghost" id="mapResetAll">Reset all</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { buildNav } from '../shared/nav.js';
+import { createDropdown } from '../shared/dropdown.js';
+import { trapModal } from '../shared/a11y.js';
+import { Settings, isMove } from '../shared/settings.js';
 buildNav('3x3');
 
 // ── Data ─────────────────────────────────────────────────────────────────────
-const DICT = {
+const DEFAULT_MOVES = {
   'i':'R',  'k':"R'", 'j':'U',  'f':"U'", 'd':'L',  'e':"L'",
   'h':'F',  'g':"F'", 'w':'B',  'o':"B'", 's':'D',  'l':"D'",
   'c':'M',  'x':"M'", 'y':'S',  't':"S'", '5':'E',  '6':"E'",
-  '-':'f',  '1':"f'", 'n':'u',  'b':"u'", 'v':'l',  'r':"l'",
-  'u':'r',  'm':"r'", 'z':'d',  '/':'d',  '0':'x',  '.':"x'",
+  '8':'f',  '3':"f'", 'n':'u',  'b':"u'", 'v':'l',  'r':"l'",
+  'u':'r',  'm':"r'", 'z':'d',  '/':"d'", '0':'x',  '.':"x'",
   ';':'y',  'a':"y'", 'p':'z',  'q':"z'"
 };
+
+const BASES = 'RLFBUDrlfbudSMExyz';
+const ALL_MOVES = [...BASES].flatMap(b => [b, b + "'", b + '2']);
+const CODE    = Object.fromEntries(ALL_MOVES.map((m, i) => [m, String.fromCharCode(0xE000 + i)]));
+const MOVE_OF = Object.fromEntries(Object.entries(CODE).map(([m, c]) => [c, m]));
+const DICT = {}; // key → internal move character
 
 const KEYBOARD_ROWS = [
   ['1','2','3','4','5','','6','7','8','9','0'],
   ['q','w','e','r','t','','y','u','i','o','p'],
   ['a','s','d','f','g','','h','j','k','l',';'],
-  ['z','x','c','v','b','','n','m','-','.','/',],
+  ['z','x','c','v','b','','n','m',',','.','/',],
 ];
+
+// Layout: {key, move} for on-screen positions
+const DEFAULT_LAYOUT = KEYBOARD_ROWS.flat().filter(Boolean)
+  .map(k => ({ key: k, move: DEFAULT_MOVES[k] ?? '' }));
+
+// later duplicates are erased
+function cleanLayout(arr) {
+  const seen = new Set();
+  return arr.map(o => {
+    if (o.key && seen.has(o.key)) return { key: '', move: '' };
+    if (o.key) seen.add(o.key);
+    return { ...o };
+  });
+}
+
+const storedLayout = () => {
+  const s = Settings.get('keymap');
+  return Array.isArray(s) && s.length === DEFAULT_LAYOUT.length ? cleanLayout(s) : DEFAULT_LAYOUT;
+};
+let layout = storedLayout();
+
+function rebuildDict() {
+  for (const k in DICT) delete DICT[k];
+  for (const { key, move } of layout) if (key && move) DICT[key] = CODE[move];
+}
+rebuildDict();
 
 // ── Keyboard UI ───────────────────────────────────────────────────────────────
 const keyboardEl = document.getElementById('keyboard');
@@ -224,29 +493,43 @@ function pressKey(keyName) {
   ubox.dispatchEvent(new KeyboardEvent('keyup',   { key: keyName, bubbles: true, cancelable: true }));
 }
 
-KEYBOARD_ROWS.forEach(row => {
-  const rowDiv = document.createElement('div');
-  rowDiv.className = 'kbd-row';
-  row.forEach(k => {
-    const key = document.createElement('div');
-    if (!k) {
-      key.className = 'key spacer';
-    } else {
-      key.className = 'key';
-      key.dataset.key = k;
-      const kSpan = document.createElement('div'); kSpan.className = 'k'; kSpan.textContent = k;
-      const vSpan = document.createElement('div'); vSpan.className = 'v'; vSpan.textContent = DICT[k] ?? '';
-      key.append(kSpan, vSpan);
-      key.addEventListener('pointerdown', e => { e.preventDefault(); pressKey(k); });
-    }
-    rowDiv.appendChild(key);
-  });
-  keyboardEl.appendChild(rowDiv);
+// Row containers persist so the action row below always stays last.
+const keyRows = KEYBOARD_ROWS.map(() => {
+  const r = document.createElement('div');
+  r.className = 'kbd-row';
+  keyboardEl.appendChild(r);
+  return r;
 });
 
-// ── Action row: ENTER (under left section) · BACKSPACE (under right) ──────────
+function renderKeyboard() {
+  let pos = 0;
+  KEYBOARD_ROWS.forEach((row, ri) => {
+    keyRows[ri].replaceChildren(...row.map(slot => {
+      const key = document.createElement('div');
+      if (!slot) { key.className = 'key spacer'; return key; }
+      const i = pos++, k = layout[i].key;
+      key.className = k ? 'key' : 'key unmapped';
+      if (k) key.dataset.key = k;
+      key.dataset.pos = i;
+      key.title = 'Right-click to remap';
+      const kSpan = document.createElement('div'); kSpan.className = 'k'; kSpan.textContent = k;
+      const vSpan = document.createElement('div'); vSpan.className = 'v'; vSpan.textContent = layout[i].move;
+      key.append(kSpan, vSpan);
+      if (k) key.addEventListener('pointerdown', e => { e.preventDefault(); if (e.button === 0) pressKey(k); });
+      return key;
+    }));
+  });
+}
+
+function applyLayout(next) {
+  layout = next;
+  rebuildDict();
+  renderKeyboard();
+}
+
+// ── Action row (last row) ──────────
 const ACTION_ROW = [
-  { label: 'ENTER',     key: 'Enter'     },
+  { label: 'NEWLINE',     key: 'Enter'     },
   null,
   { label: 'BACKSPACE', key: 'Backspace' },
 ];
@@ -258,7 +541,7 @@ ACTION_ROW.forEach(a => {
   key.className = 'key action';
   const label = document.createElement('div'); label.className = 'action-label'; label.textContent = a.label;
   key.append(label);
-  key.addEventListener('pointerdown', e => { e.preventDefault(); pressKey(a.key); });
+  key.addEventListener('pointerdown', e => { e.preventDefault(); if (e.button === 0) pressKey(a.key); });
   actionRowDiv.appendChild(key);
 });
 keyboardEl.appendChild(actionRowDiv);
@@ -294,22 +577,19 @@ function processInput(text) {
   const tokens = [];
   let i = 0;
   while (i < text.length) {
-    const ch = text[i].toLowerCase();
-    if (ch === '\n' || ch === ' ') {
-      tokens.push({ idx: tokens.length, inStart: i, inEnd: i + 1, type: ch === '\n' ? 'nl' : 'sp' });
+    const ch = text[i];
+    if (ch === '\n') {
+      tokens.push({ inStart: i, inEnd: i + 1, type: 'nl' });
       i++;
+      continue;
+    }
+    const mapped = MOVE_OF[ch];
+    if (!mapped.endsWith('2') && text[i + 1] === ch) {
+      tokens.push({ inStart: i, inEnd: i + 2, type: 'move', out: mapped[0] + '2' });
+      i += 2;
     } else {
-      const mapped = DICT[ch];
-      if (!mapped) {
-        tokens.push({ idx: tokens.length, inStart: i, inEnd: i + 1, type: 'unknown' });
-        i++;
-      } else if (i + 1 < text.length && text[i + 1].toLowerCase() === ch) {
-        tokens.push({ idx: tokens.length, inStart: i, inEnd: i + 2, type: 'move', out: mapped[0] + '2' });
-        i += 2;
-      } else {
-        tokens.push({ idx: tokens.length, inStart: i, inEnd: i + 1, type: 'move', out: mapped });
-        i++;
-      }
+      tokens.push({ inStart: i, inEnd: i + 1, type: 'move', out: mapped });
+      i++;
     }
   }
   return tokens;
@@ -318,7 +598,7 @@ function processInput(text) {
 function buildOutputWithPositions(tokens) {
   const lineGroups = [[]];
   for (const tok of tokens) {
-    if (tok.type === 'nl' || tok.type === 'sp') lineGroups.push([]);
+    if (tok.type === 'nl') lineGroups.push([]);
     else if (tok.type === 'move') lineGroups[lineGroups.length - 1].push(tok);
   }
   // Only trim leading empty groups; keep trailing so the cursor can sit after a newline
@@ -389,6 +669,7 @@ let cursorInputPos = 0;
 let currentTokens = [];
 let currentOutPositions = [];
 let currentOutStr = '';
+let selAnchor = null; // input position where a Shift selection started; null = no selection
 const ubox = document.getElementById('ubox');
 
 // ── Undo / Redo ───────────────────────────────────────────────────────────────
@@ -411,10 +692,20 @@ function renderUbox() {
   currentOutStr = outStr;
   if (ubox.value !== outStr) ubox.value = outStr;
   const c = inputPosToOutCursor(cursorInputPos, outPositions, outStr.length);
-  ubox.setSelectionRange(c, c);
+  const a = selAnchor === null ? c : inputPosToOutCursor(selAnchor, outPositions, outStr.length);
+  ubox.setSelectionRange(Math.min(a, c), Math.max(a, c), c < a ? 'backward' : 'forward');
+  renderOverlay();
+}
+
+// Moves the cursor; with extend, grows a selection from where it started.
+function moveCursor(pos, extend) {
+  selAnchor = extend ? (selAnchor ?? cursorInputPos) : null;
+  cursorInputPos = pos;
+  renderUbox();
 }
 
 function fullUpdate() {
+  selAnchor = null; // any edit, undo or redo ends the selection
   currentTokens = processInput(inputStr);
   renderUbox();
 }
@@ -431,20 +722,36 @@ function flashCopy() {
 }
 copyBtn.addEventListener('click', () => { navigator.clipboard.writeText(ubox.value); flashCopy(); });
 
+const Y2_SWAP = { R: 'L', L: 'R', F: 'B', B: 'F', r: 'l', l: 'r', f: 'b', b: 'f' };
+function y2Move(m) {
+  const base = m[0], suffix = m.slice(1);
+  if (base in Y2_SWAP) return Y2_SWAP[base] + suffix;
+  if ('xzMS'.includes(base)) return base + (suffix === '' ? "'" : suffix === "'" ? '' : suffix);
+  return m;
+}
+const Y2_MAP = Object.fromEntries(Object.entries(CODE).map(([m, c]) => [c, CODE[y2Move(m)]]));
+
+document.getElementById('y2Btn').addEventListener('click', () => {
+  saveHistory();
+  inputStr = [...inputStr].map(c => Y2_MAP[c] ?? c).join('');
+  ubox.focus({ preventScroll: true });
+  fullUpdate();
+});
+
 // ── Selection deletion ────────────────────────────────────────────────────────
 function deleteSelectedTokens() {
-  const selStart = ubox.selectionStart, selEnd = ubox.selectionEnd;
-  if (selStart === selEnd) return false;
-  // Any move token whose output range overlaps the selection
-  const touched = currentOutPositions.filter(p => p.outStart < selEnd && p.outEnd > selStart);
-  if (!touched.length) return false;
-  const firstInStart = touched[0].tok.inStart; // cursor lands here after deletion
-  // Delete in reverse input order so earlier positions stay valid
-  const sorted = [...touched].sort((a, b) => b.tok.inStart - a.tok.inStart);
-  let str = inputStr;
-  for (const p of sorted) str = str.slice(0, p.tok.inStart) + str.slice(p.tok.inEnd);
-  inputStr = str;
-  cursorInputPos = firstInStart;
+  let s, e;
+  if (selAnchor !== null && selAnchor !== cursorInputPos) {
+    s = Math.min(selAnchor, cursorInputPos);
+    e = Math.max(selAnchor, cursorInputPos);
+  } else if (ubox.selectionStart !== ubox.selectionEnd) {
+    s = outCursorToInputPos(ubox.selectionStart, currentOutPositions, inputStr.length);
+    e = outCursorToInputPos(ubox.selectionEnd, currentOutPositions, inputStr.length);
+  } else return false;
+  if (s >= e) return false;
+  inputStr = inputStr.slice(0, s) + inputStr.slice(e);
+  cursorInputPos = s;
+  selAnchor = null;
   return true;
 }
 
@@ -481,23 +788,27 @@ ubox.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && handleCtrl(e)) return;
   if (e.altKey) return;
 
-  const moveToks = currentTokens.filter(t => t.type === 'move' || t.type === 'nl' || t.type === 'sp');
+  // With a video loaded, Space toggles fullscreen playback instead of inserting a break.
+  if (e.key === ' ' && reconActive()) { e.preventDefault(); toggleReconPlay(); return; }
+
+  const moveToks = currentTokens;
   const mod = e.ctrlKey || e.metaKey;
 
   // ── Navigation ────────────────────────────────────────────────────────────
+  const hasSel = selAnchor !== null && selAnchor !== cursorInputPos;
   if (e.key === 'ArrowLeft') {
     e.preventDefault();
+    if (hasSel && !e.shiftKey) { moveCursor(Math.min(selAnchor, cursorInputPos), false); return; } // collapse to start
     const gaps = [0, ...moveToks.map(t => t.inEnd)];
     const prev = [...gaps].reverse().find(g => g < cursorInputPos);
-    cursorInputPos = prev ?? 0;
-    renderUbox(); return;
+    moveCursor(prev ?? 0, e.shiftKey); return;
   }
   if (e.key === 'ArrowRight') {
     e.preventDefault();
+    if (hasSel && !e.shiftKey) { moveCursor(Math.max(selAnchor, cursorInputPos), false); return; } // collapse to end
     const gaps = [...moveToks.map(t => t.inEnd), inputStr.length];
     const next = gaps.find(g => g > cursorInputPos);
-    cursorInputPos = next ?? inputStr.length;
-    renderUbox(); return;
+    moveCursor(next ?? inputStr.length, e.shiftKey); return;
   }
   if (!mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault();
@@ -522,28 +833,25 @@ ubox.addEventListener('keydown', e => {
       const d = Math.abs(inputPosToOutCursor(g, currentOutPositions, outLen) - desired);
       if (d <= bd) { bd = d; best = g; }
     }
-    cursorInputPos = best;
-    renderUbox(); return;
+    moveCursor(best, e.shiftKey); return;
   }
   if (mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')) {
     e.preventDefault();
+    let pos;
     if (e.key === 'ArrowUp') {
       const ls = lineStart(cursorInputPos);
-      cursorInputPos = cursorInputPos > ls ? ls : lineStart(Math.max(0, ls - 1));
+      pos = cursorInputPos > ls ? ls : lineStart(Math.max(0, ls - 1));
     } else if (e.key === 'ArrowDown') {
       const le = lineEnd(cursorInputPos);
-      cursorInputPos = cursorInputPos < le ? le : lineEnd(Math.min(inputStr.length, le + 1));
-    } else if (e.key === 'Home') {
-      cursorInputPos = 0;
+      pos = cursorInputPos < le ? le : lineEnd(Math.min(inputStr.length, le + 1));
     } else {
-      cursorInputPos = inputStr.length;
+      pos = e.key === 'Home' ? 0 : inputStr.length;
     }
-    renderUbox(); return;
+    moveCursor(pos, e.shiftKey); return;
   }
   if (e.key === 'Home' || e.key === 'End') {
     e.preventDefault();
-    cursorInputPos = e.key === 'Home' ? lineStart(cursorInputPos) : lineEnd(cursorInputPos);
-    renderUbox(); return;
+    moveCursor(e.key === 'Home' ? lineStart(cursorInputPos) : lineEnd(cursorInputPos), e.shiftKey); return;
   }
   if (e.key === 'Tab' || e.key === 'Escape') { e.preventDefault(); return; }
 
@@ -570,8 +878,8 @@ ubox.addEventListener('keydown', e => {
     fullUpdate(); return;
   }
 
-  // ── Separator (Enter and Space both insert a line break) ──────────────────
-  if (e.key === 'Enter' || e.key === "Space") {
+  // ── Enter and Space both insert newline ──────────────────
+  if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
     saveHistory();
     deleteSelectedTokens();
@@ -584,18 +892,10 @@ ubox.addEventListener('keydown', e => {
   if (e.key.length === 1) {
     e.preventDefault();
     const ch = e.key.toLowerCase();
-    if (ch === ' ') {
-      // Space = line break, same as Enter
-      saveHistory();
-      deleteSelectedTokens();
-      inputStr = inputStr.slice(0, cursorInputPos) + '\n' + inputStr.slice(cursorInputPos);
-      cursorInputPos++;
-      fullUpdate(); return;
-    }
     if (!DICT[ch]) { showTip('Keep typing in virtual notation! Your output gets auto-converted.'); return; }
     saveHistory();
     deleteSelectedTokens();
-    inputStr = inputStr.slice(0, cursorInputPos) + ch + inputStr.slice(cursorInputPos);
+    inputStr = inputStr.slice(0, cursorInputPos) + DICT[ch] + inputStr.slice(cursorInputPos);
     cursorInputPos++;
     fullUpdate();
   }
@@ -605,23 +905,346 @@ ubox.addEventListener('keydown', e => {
 ubox.addEventListener('click', e => {
   if (e.shiftKey) return;
   // If the user drag-selected, preserve the selection so Backspace/Delete can act on it
-  if (ubox.selectionStart !== ubox.selectionEnd) return;
+  if (ubox.selectionStart !== ubox.selectionEnd) {
+    const back = ubox.selectionDirection === 'backward';
+    const s = outCursorToInputPos(ubox.selectionStart, currentOutPositions, inputStr.length);
+    const en = outCursorToInputPos(ubox.selectionEnd, currentOutPositions, inputStr.length);
+    selAnchor = back ? en : s;
+    cursorInputPos = back ? s : en;
+    return;
+  }
+  selAnchor = null;
   cursorInputPos = outCursorToInputPos(ubox.selectionStart, currentOutPositions, inputStr.length);
   renderUbox();
 });
 
 // ── Global type-to-focus ──────────────────────────────────────────────────────
+const FORWARD_KEYS = new Set(['Backspace', 'Delete', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 document.addEventListener('keydown', e => {
-  if (document.activeElement === ubox) return;
+  if (!e.isTrusted) return; // ignore our own synthetic events (prevents re-dispatch recursion)
+  if (document.activeElement === ubox || document.activeElement.closest?.('#ytUrl, [role="combobox"], .modal-overlay')) return;
   if (e.ctrlKey || e.metaKey) { handleCtrl(e); return; }
   if (e.altKey) return;
-  if (e.key.length !== 1) return;
+  // Enter/arrows should still work on buttons
+  const forwardable = e.key.length === 1 ||
+    (FORWARD_KEYS.has(e.key) && (document.fullscreenElement || document.activeElement === document.body));
+  if (!forwardable) return;
   e.preventDefault();
   ubox.focus();
-  ubox.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
+  ubox.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
 }, { capture: true });
 
+// ── Reconstruct (YouTube) ─────────────────────────────────────────────────────
+const reconBtn   = document.getElementById('reconBtn');
+const reconPanel = document.getElementById('reconPanel');
+const ytUrl      = document.getElementById('ytUrl');
+const ytFrame    = document.getElementById('ytFrame');
+const FS_PLAY_DELAY = 500;
+const ytOverlay = document.getElementById('ytOverlay');
+let player = null, playerReady = false, wanted = null, videoLoaded = false;
+let rate = 1, playTimer = null, playPending = false;
+let loopSec = 0, loopStart = 0, loopEnd = 0, loopTimer = null, lastWrap = 0;
+let urlTimer = null, lastKey = '';
+
+const reconActive = () => reconPanel.getClientRects().length > 0 && videoLoaded; // panel is visible
+
+let ytApiPromise;
+function loadYtApi() {
+  return ytApiPromise ??= new Promise(resolve => {
+    if (window.YT?.Player) return resolve();
+    window.onYouTubeIframeAPIReady = resolve;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  });
+}
+
+function parseYtId(str) {
+  const s = str.trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
+
+// Start time from ?t= / &t= / #t= / &start=; accepts 90, 90s, 1m30s, 1h2m3s.
+function parseYtStart(str) {
+  const m = str.match(/[?&#](?:t|start)=([\dhms]+)/i);
+  if (!m) return 0;
+  const v = m[1].toLowerCase();
+  if (/^\d+$/.test(v)) return +v;
+  const p = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  return p ? (+p[1] || 0) * 3600 + (+p[2] || 0) * 60 + (+p[3] || 0) : 0;
+}
+
+function applyWanted() {
+  if (!playerReady || !wanted) return;
+  player.cueVideoById({ videoId: wanted.id, startSeconds: wanted.start });
+  player.setPlaybackRate(rate);
+  wanted = null;
+}
+
+function loadVideo(id, start) {
+  clearLoop();
+  wanted = { id, start };
+  loadYtApi().then(() => {
+    if (!wanted) return;
+    if (player) { applyWanted(); return; }
+    const w = wanted;
+    wanted = null;
+    player = new YT.Player('ytPlayer', {
+      videoId: w.id,
+      playerVars: { start: w.start, disablekb: 1, rel: 0, playsinline: 1 }, // disablekb: this page owns the shortcuts
+      events: { onReady: () => { playerReady = true; videoLoaded = true; player.setPlaybackRate(rate); applyWanted(); } },
+    });
+  });
+}
+
+// Debounced so a half-typed URL doesn't reload the video on every keystroke.
+ytUrl.addEventListener('input', () => {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    const id = parseYtId(ytUrl.value);
+    if (!id) return;
+    const start = parseYtStart(ytUrl.value);
+    const key = id + ':' + start;
+    if (key === lastKey) return;
+    lastKey = key;
+    loadVideo(id, start);
+  }, 300);
+});
+
+// Two "seconds" at the current speed, e.g. 0.5 s of video time at 0.25x.
+const SEEK_SEC = 2;
+function seekBy(dir) {
+  if (!videoLoaded) return;
+  clearLoop();
+  player.seekTo(Math.max(0, player.getCurrentTime() + dir * SEEK_SEC * rate), true);
+}
+
+function pausePlayback() {
+  clearTimeout(playTimer);
+  playPending = false;
+  clearLoop();
+  player.pauseVideo();
+}
+
+const isPlaying = () => [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(player.getPlayerState());
+
+function startPlayback() {
+  ytFrame.requestFullscreen?.().catch(() => {});
+  playPending = true;
+  playTimer = setTimeout(() => {
+    playPending = false;
+    player.setPlaybackRate(rate);
+    player.playVideo();
+  }, FS_PLAY_DELAY);
+}
+
+// Outside fullscreen, Space enters it and plays; inside, it only toggles play/pause.
+function toggleReconPlay() {
+  if (isPlaying() || playPending) { pausePlayback(); return; }
+  if (document.fullscreenElement) { player.setPlaybackRate(rate); player.playVideo(); return; }
+  startPlayback();
+}
+
+// Leaving fullscreen (Esc) returns focus to the ubox with its cursor intact.
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) { renderOverlay(); return; }
+  if (!player) return;
+  clearTimeout(playTimer);
+  playPending = false;
+  clearLoop();
+  player.pauseVideo?.();
+  ubox.focus({ preventScroll: true });
+  renderUbox();
+});
+
+// Ctrl/Cmd + ←/→ seeks 2s; Alt + 0–9 loops the last 0.5 / 1–9s (both at the current speed).
+document.addEventListener('keydown', e => {
+  if (!reconActive() || document.activeElement === ytUrl || document.activeElement.closest?.('.modal-overlay')) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); e.stopPropagation();
+    seekBy(e.key === 'ArrowLeft' ? -1 : 1);
+  } else if (e.altKey && !mod && /^Digit\d$/.test(e.code)) {
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) toggleLoop(e.code === 'Digit0' ? 0.5 : +e.code.slice(5));
+  }
+}, true);
+
+// ── Loop: repeats the N seconds before the current position ──────────────────
+function clearLoop() {
+  clearInterval(loopTimer);
+  loopTimer = null;
+  loopSec = 0;
+  loopDd.setValue(0);
+}
+
+function startLoop(sec) {
+  if (!videoLoaded) { loopDd.setValue(0); return; }
+  const len = sec * rate;
+  const t = player.getCurrentTime();
+  loopStart = Math.max(0, t - len);
+  loopEnd = Math.max(t, loopStart + len);   // near the video start, loop forward instead
+  loopSec = sec;
+  loopDd.setValue(sec);
+  player.seekTo(loopStart, true);
+  lastWrap = performance.now();
+  clearInterval(loopTimer);
+  loopTimer = setInterval(() => {
+    // 200ms guard: getCurrentTime() lags briefly after a seek.
+    if (performance.now() - lastWrap < 200 || player.getCurrentTime() < loopEnd) return;
+    player.seekTo(loopStart, true);
+    lastWrap = performance.now();
+  }, 30);
+  if (!isPlaying() && !playPending) startPlayback();
+}
+
+function toggleLoop(sec) { loopTimer && loopSec === sec ? clearLoop() : startLoop(sec); }
+
+// ── Fullscreen overlay: last few lines up to the cursor line, caret included ──
+function renderOverlay() {
+  if (document.fullscreenElement !== ytFrame) return;
+  const c = inputPosToOutCursor(cursorInputPos, currentOutPositions, currentOutStr.length);
+  const lines = currentOutStr.split('\n');
+  let li = 0, col = c;
+  while (li < lines.length - 1 && col > lines[li].length) { col -= lines[li].length + 1; li++; }
+  const caret = document.createElement('span');
+  caret.className = 'yt-caret';
+  const cur = document.createElement('div');
+  cur.append(lines[li].slice(0, col), caret, lines[li].slice(col));
+  const prev = lines.slice(Math.max(0, li - 7), li).map(t => {
+    const d = document.createElement('div');
+    d.textContent = t || ' ';
+    return d;
+  });
+  ytOverlay.replaceChildren(...prev, cur);
+}
+
+// Controls. pointerdown is cancelled so mouse clicks don't pull focus off the ubox.
+for (const [id, d] of [['ytBack', -1], ['ytFwd', 1]]) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => e.preventDefault());
+  b.addEventListener('click', () => seekBy(d));
+}
+
+const speedDd = createDropdown({
+  options: [{ value: 1, label: '1x' }, { value: 0.5, label: '0.5x' }, { value: 0.25, label: '0.25x' }],
+  value: 1,
+  labelledBy: 'ytSpeedLbl',
+  onChange: v => { rate = v; if (videoLoaded) player.setPlaybackRate(v); },
+});
+document.getElementById('ytSpeedHost').appendChild(speedDd.el);
+
+const loopDd = createDropdown({
+  options: [
+    { value: 0, label: 'Off' },
+    ...[0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(v => ({ value: v, label: v + 's' })),
+  ],
+  value: 0,
+  labelledBy: 'ytLoopLbl',
+  onChange: v => {
+    if (v === 0) { clearLoop(); return; }
+    startLoop(v);
+    ubox.focus({ preventScroll: true }); // so Space / Ctrl+arrows work in fullscreen
+  },
+});
+document.getElementById('ytLoopHost').appendChild(loopDd.el);
+
+reconBtn.addEventListener('click', () => {
+  const on = !document.documentElement.classList.toggle('recon-closed');
+  reconBtn.setAttribute('aria-pressed', String(on));
+  if (on) ytUrl.focus();
+  else {
+    clearTimeout(playTimer); playPending = false;
+    clearLoop();
+    if (videoLoaded) player.pauseVideo();
+    ubox.focus({ preventScroll: true }); renderUbox();
+  }
+});
+
+// ── Modals ────────────────────────────────────────────────────────────────────
+// Thin wrapper over trapModal: open/close, backdrop click, [data-close] buttons.
+function makeModal(el, initialFocus) {
+  let trap;
+  const close = () => { trap.release(); el.classList.remove('open'); };
+  trap = trapModal(el, { close, initialFocus });
+  el.addEventListener('pointerdown', e => { if (e.target === el) close(); });
+  el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+  return { close, open() { el.classList.add('open'); trap.activate(); } };
+}
+
+const helpModal = makeModal(document.getElementById('helpModal'));
+document.getElementById('helpBtn').addEventListener('click', () => helpModal.open());
+
+// ── Key remapping ─────────────────────────────────────────────────────────────
+// Each on-screen position stores its own {key, move}, so both can be edited.
+const mapKeyEl  = document.getElementById('mapKey');
+const mapMoveEl = document.getElementById('mapMove');
+const mapErr    = document.getElementById('mapErr');
+let mapPos = -1;
+const keyModal = makeModal(document.getElementById('keyModal'), () => mapKeyEl);
+
+function setMapError(msg = '', field = null) {
+  mapErr.textContent = msg;
+  for (const f of [mapKeyEl, mapMoveEl]) f.setAttribute('aria-invalid', String(f === field));
+  field?.focus();
+}
+
+const keyTaken = key => layout.some((o, i) => i !== mapPos && o.key === key);
+
+function assign(key, move) {
+  const next = layout.map(o => ({ ...o }));
+  next[mapPos] = { key, move };
+  Settings.set('keymap', next); // onChange applies the layout
+  keyModal.close();
+}
+
+function saveKey() {
+  const key  = mapKeyEl.value.toLowerCase();
+  const move = mapMoveEl.value.trim().replace(/[\u2019\u2032]/g, "'");
+  if (key && !/^\S$/.test(key)) return setMapError('Key must be a single, non-space character.', mapKeyEl);
+  if (!key && move) return setMapError('Add a key, or clear the move to unmap this position.', mapKeyEl);
+  if (key && keyTaken(key)) return setMapError(`"${key}" is already used by another key.`, mapKeyEl);
+  if (!isMove(move)) return setMapError("Nonexistent move/rotation.", mapMoveEl);
+  assign(key, move);
+}
+
+document.getElementById('mapSave').addEventListener('click', saveKey);
+document.getElementById('mapResetKey').addEventListener('click', () => {
+  const d = DEFAULT_LAYOUT[mapPos];
+  if (keyTaken(d.key)) return setMapError(`Default "${d.key}" is in use by another key. Change that key first.`, mapKeyEl);
+  assign(d.key, d.move);
+});
+document.getElementById('mapResetAll').addEventListener('click',
+  () => { Settings.set('keymap', []); keyModal.close(); });
+
+for (const f of [mapKeyEl, mapMoveEl]) {
+  f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveKey(); } });
+  f.addEventListener('focus', () => f.select());
+  f.addEventListener('input', () => setMapError());
+}
+
+keyboardEl.addEventListener('contextmenu', e => {
+  const el = e.target.closest('.key[data-pos]');
+  if (!el) return;
+  e.preventDefault();
+  mapPos = +el.dataset.pos;
+  const { key, move } = layout[mapPos];
+  mapKeyEl.value = key;
+  mapMoveEl.value = move;
+  setMapError();
+  document.getElementById('keyModalTitle').textContent = key ? `Remap key "${key}"` : 'Remap key';
+  keyModal.open();
+});
+
+// Single path for applying a keymap, including changes made in other tabs.
+Settings.onChange(k => { if (k === 'keymap') applyLayout(storedLayout()); });
+
 // ── Init ──────────────────────────────────────────────────────────────────────
+reconBtn.setAttribute('aria-pressed', String(!document.documentElement.classList.contains('recon-closed')));
+
+renderKeyboard();
 fullUpdate();
 </script>
   <script>

@@ -7,8 +7,19 @@ import { createDropdown } from './dropdown.js';
 
 const KEY = 'cube-tool-settings';
 
+// '' means unmapped.
+export const MOVE_RE = /^[RLFBUDrlfbudSMExyz](['2])?$/;
+export const isMove = m => typeof m === 'string' && (m === '' || MOVE_RE.test(m));
+
+// '' = the position has no key, so has no move.
+const isKeyChar = k => k === '' || (typeof k === 'string' && k.length === 1 && /\S/.test(k) && k === k.toLowerCase());
+const validLayout = v => Array.isArray(v) &&
+  v.every(o => o && typeof o === 'object' && isKeyChar(o.key) && isMove(o.move) && (o.key !== '' || o.move === ''));
+
+// A schema entry has either `options` (enum) or `valid` (predicate). keymap has no SECTIONS UI.
 export const SCHEMA = {
   dec: { default: 2, options: [0, 2, 3] }, // decimal places for time formatting
+  keymap: { default: [], valid: validLayout },
 };
 
 const listeners = new Set();
@@ -22,7 +33,8 @@ function readRaw() {
 
 function sanitize(key, v) {
   const s = SCHEMA[key];
-  return s && !s.options.includes(v) ? s.default : v;
+  if (!s) return v;
+  return (s.valid ? s.valid(v) : s.options.includes(v)) ? v : s.default;
 }
 
 function load() {

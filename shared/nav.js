@@ -59,9 +59,9 @@ export function buildNav(activePath) {
     </div>
     <!-- ── ABOUT MODAL ── -->
     <div class="modal-backdrop" id="aboutModal" role="dialog" aria-modal="true" aria-label="About">
-      <div class="modal" id="aboutModalInner">
+      <div class="about-modal" id="aboutModalInner">
         <button class="modal-close" id="aboutClose" aria-label="Close">✕</button>
-        <div class="modal-body">
+        <div class="about-modal-body">
           <div class="modal-content">
             <div class="modal-eyebrow">about this website</div>
             <div class="modal-title">Matt Mao</div>
@@ -86,7 +86,7 @@ export function buildNav(activePath) {
     </div>
     <!-- ── SETTINGS MODAL ── -->
     <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <div class="modal modal-settings" id="settingsModalInner">
+      <div class="about-modal modal-settings" id="settingsModalInner">
         <button class="modal-close" id="settingsClose" aria-label="Close">✕</button>
         <div class="settings-body">
           <div class="modal-eyebrow">preferences</div>
