@@ -70,9 +70,9 @@ export function buildNav(activePath) {
             <p class="modal-text">I'm a coober (which is why you are here, probably), but I'm also a programmer (also obvious) and ... damn i should get new hobbies i think</p>
             <p class="modal-text">Anyways I don't bite, so if you are chill, I'd love to make some friends :3</p>
             <div class="modal-links">
-              <a class="modal-link" target="blank" href="https://github.com/Mattttttttttttttttttttttttttttttt" data-tip="click to redirect to Github">github</a>
-              <a class="modal-link" target="blank" href="https://worldcubeassociation.org/persons/2023MAOS01" data-tip="click to redirect to WCA">wca</a>
-              <a class="modal-link" target="blank" href="https://youtube.com/@Matt-er" data-tip="click to redirect to Youtube">youtube</a>
+              <a class="modal-link" target="_blank" href="https://github.com/Mattttttttttttttttttttttttttttttt" data-tip="click to redirect to Github">github</a>
+              <a class="modal-link" target="_blank" href="https://worldcubeassociation.org/persons/2023MAOS01" data-tip="click to redirect to WCA">wca</a>
+              <a class="modal-link" target="_blank" href="https://youtube.com/@Matt-er" data-tip="click to redirect to Youtube">youtube</a>
             </div>
           </div>
           <div class="modal-image-col">
